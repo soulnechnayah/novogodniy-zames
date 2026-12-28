@@ -76,72 +76,63 @@ export default function App() {
   }, []);
 
 
-
   useEffect(() => {
     if (!roomCode || !connected || !mode) return;
 
     let active = true;
-    let timer;
 
     const load = async () => {
-      try {
-        const { data, error } = await supabase.rpc("nz_get_state", {
-          p_code: roomCode,
-          p_player_token: playerToken || null,
-          p_host_token: mode === "screen" ? hostToken : null
-        });
+      const { data, error } = await supabase.rpc("nz_get_state", {
+        p_code: roomCode,
+        p_player_token: playerToken || null,
+        p_host_token: mode === "screen" ? hostToken : null
+      });
 
-        if (!active) return;
+      if (!active) return;
 
-        if (error) {
-          setConfigError(error.message);
-          return;
-        }
-
-        if (data?.room) {
-          setRoom(data.room);
-          setPlayers(data.players || []);
-          setAnswers(data.answers || []);
-          setQuestion(data.question || null);
-          setConfigError("");
-
-          const nextMode = mode === "screen"
-            ? "screen"
-            : (data.players?.find(p => p.is_me)?.is_host ? "host" : "player");
-
-          if (mode !== "screen" && nextMode !== mode) {
-            setMode(nextMode);
-
-            const saved = getLocal("nz_session");
-            if (saved?.roomCode === roomCode) {
-              setLocal("nz_session", { ...saved, mode: nextMode });
-            }
-          }
-
-          if (data.room.status === "finished") {
-            setPage("result");
-          } else if (nextMode === "screen") {
-            setPage("screen");
-          } else if (nextMode === "host") {
-            setPage("host");
-          } else {
-            setPage("player");
-          }
-        }
-      } catch (e) {
-        if (active) setConfigError(e.message);
+      if (error) {
+        setConfigError(error.message);
+        return;
       }
 
-      if (active) {
-        timer = setTimeout(load, 1500);
+      if (data?.room) {
+        setRoom(data.room);
+        setPlayers(data.players || []);
+        setAnswers(data.answers || []);
+        setQuestion(data.question || null);
+        setConfigError("");
+
+        const nextMode = mode === "screen"
+          ? "screen"
+          : (data.players?.find(p => p.is_me)?.is_host ? "host" : "player");
+
+        if (mode !== "screen" && nextMode !== mode) {
+          setMode(nextMode);
+
+          const saved = getLocal("nz_session");
+          if (saved?.roomCode === roomCode) {
+            setLocal("nz_session", { ...saved, mode: nextMode });
+          }
+        }
+
+        if (data.room.status === "finished") {
+          setPage("result");
+        } else if (nextMode === "screen") {
+          setPage("screen");
+        } else if (nextMode === "host") {
+          setPage("host");
+        } else {
+          setPage("player");
+        }
       }
     };
 
     load();
+    const timer = setInterval(load, 1500);
 
     return () => {
       active = false;
-      clearTimeout(timer);
+      clearInterval(timer);
     };
   }, [roomCode, playerToken, hostToken, connected, mode]);
 
@@ -395,7 +386,7 @@ export default function App() {
           key={option}
           className={`answer-option ${selected === i ? "selected" : ""}`}
           onClick={() => submitAnswer(i)}
-          disabled={busy || answered || isRevealed}
+          disabled={busy || isRevealed}
         >
           <b>{String.fromCharCode(65 + i)}</b>
           <span>{option}</span>
@@ -601,7 +592,7 @@ export default function App() {
                   )}
                   <button
                     className="btn btn-gold"
-                    disabled={busy}
+                    disabled={busy || answers.length < players.length}
                     onClick={() => hostAction("nz_reveal_answer")}
                   >
                     Показать правильный ответ

@@ -53,6 +53,9 @@ export default function App() {
   const [maxPlayers, setMaxPlayers] = useState(4);
   const [question, setQuestion] = useState(null);
   const [selected, setSelected] = useState(null);
+  useEffect(() => {
+    setSelected(null);
+  }, [question?.id, roomCode]);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [configError, setConfigError] = useState("");
@@ -137,7 +140,9 @@ export default function App() {
   }, [roomCode, playerToken, hostToken, connected, mode]);
 
 
-  const myAnswer = answers.find(a => a.is_mine);
+  const myAnswer = answers.find(
+    a => a.is_mine && a.question_id === question?.id
+  );
   const answeredCount = new Set(answers.map(a => a.player_name)).size;
   const leaderboard = useMemo(
     () => [...players].sort((a, b) => (b.score || 0) - (a.score || 0)),
@@ -256,6 +261,7 @@ export default function App() {
   async function submitAnswer(index) {
     setSelected(index);
     setBusy(true);
+    setNotice("");
 
     try {
       await rpc("nz_submit_answer", {
@@ -266,6 +272,7 @@ export default function App() {
 
       setNotice("Ответ принят!");
     } catch (e) {
+      setSelected(null);
       setNotice(e.message);
     } finally {
       setBusy(false);

@@ -312,7 +312,7 @@ export default function App() {
 
   async function copyInvite() {
     try {
-      await navigator.clipboard.writeText(roomCode);
+      await navigator.clipboard.writeText(String(roomCode).toUpperCase());
       setNotice("Код комнаты скопирован!");
     } catch {
       setNotice(`Код комнаты: ${roomCode}`);
@@ -323,7 +323,7 @@ export default function App() {
     <div className="room-banner">
       <div>
         <small>КОД КОМНАТЫ</small>
-        <strong>{roomCode}</strong>
+        <strong>{String(roomCode).toUpperCase()}</strong>
       </div>
       <button className="copy-btn" onClick={copyInvite}>
         <Copy size={16} /> Скопировать код

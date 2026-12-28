@@ -75,6 +75,7 @@ export default function App() {
     if (code) setRoomCode(code.toUpperCase());
   }, []);
 
+
   useEffect(() => {
     if (!roomCode || !connected || !mode) return;
 
@@ -101,11 +102,24 @@ export default function App() {
         setQuestion(data.question || null);
         setConfigError("");
 
+        const nextMode = mode === "screen"
+          ? "screen"
+          : (data.players?.find(p => p.is_me)?.is_host ? "host" : "player");
+
+        if (mode !== "screen" && nextMode !== mode) {
+          setMode(nextMode);
+
+          const saved = getLocal("nz_session");
+          if (saved?.roomCode === roomCode) {
+            setLocal("nz_session", { ...saved, mode: nextMode });
+          }
+        }
+
         if (data.room.status === "finished") {
           setPage("result");
-        } else if (mode === "screen") {
+        } else if (nextMode === "screen") {
           setPage("screen");
-        } else if (mode === "host") {
+        } else if (nextMode === "host") {
           setPage("host");
         } else {
           setPage("player");
@@ -121,6 +135,7 @@ export default function App() {
       clearInterval(timer);
     };
   }, [roomCode, playerToken, hostToken, connected, mode]);
+
 
   const myAnswer = answers.find(a => a.is_mine);
   const answeredCount = new Set(answers.map(a => a.player_name)).size;
@@ -257,19 +272,35 @@ export default function App() {
     }
   }
 
-  function leave() {
-    localStorage.removeItem("nz_session");
-    setPage("home");
-    setMode("");
-    setRoomCode("");
-    setRoom(null);
-    setPlayers([]);
-    setAnswers([]);
-    setQuestion(null);
-    setPlayerToken("");
-    setHostToken("");
-    setSelected(null);
-    setNotice("");
+  async function leave() {
+    setBusy(true);
+
+    try {
+      if (mode !== "screen" && playerToken && roomCode) {
+        await rpc("nz_leave_room", {
+          p_code: roomCode,
+          p_player_token: playerToken
+        });
+      }
+
+      localStorage.removeItem("nz_session");
+
+      setPage("home");
+      setMode("");
+      setRoomCode("");
+      setRoom(null);
+      setPlayers([]);
+      setAnswers([]);
+      setQuestion(null);
+      setPlayerToken("");
+      setHostToken("");
+      setSelected(null);
+      setNotice("");
+    } catch (e) {
+      setNotice("Не удалось выйти из комнаты: " + e.message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function copyInvite() {
@@ -454,7 +485,7 @@ export default function App() {
           </div>
 
           <div className="fineprint">
-            Компьютер — игровой экран. Телефоны — пульты игроков.
+            Влетаем в 2027
           </div>
         </main>
       )}
@@ -723,7 +754,7 @@ export default function App() {
         </div>
       )}
 
-      <footer>СДЕЛАНО С ✦ ДЛЯ САМОГО ТЁПЛОГО НОВОГО ГОДА</footer>
+      <footer> ДЛЯ САМОГО ТЁПЛОГО НОВОГО ГОДА</footer>
     </div>
   );
 }
